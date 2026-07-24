@@ -1,0 +1,254 @@
+/* ============================= Folder focus ============================= */
+
+.fs-focus-hidden {
+	display: none !important;
+}
+
+.fs-focus-ancestor > .nav-folder-title {
+	display: none !important;
+}
+
+.fs-focus-ancestor > .nav-folder-children {
+	margin-left: 0 !important;
+	padding-left: 0 !important;
+	border-left: none !important;
+}
+
+.fs-focus-root > .nav-folder-title {
+	font-weight: var(--font-semibold);
+}
+
+.fs-focus-banner {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 4px 8px;
+	padding: 4px 8px;
+	border-radius: var(--radius-s);
+	background-color: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	flex-shrink: 0;
+}
+
+.fs-focus-banner-icon {
+	display: flex;
+	align-items: center;
+	color: var(--text-accent);
+}
+
+.fs-focus-banner-icon .svg-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.fs-focus-banner-name {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-normal);
+	font-weight: var(--font-medium);
+}
+
+.fs-focus-banner-close {
+	padding: 2px;
+}
+
+.fs-focus-banner-close .svg-icon {
+	width: 14px;
+	height: 14px;
+}
+
+/* ============================== Space view ============================== */
+
+.folder-space-view {
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+
+.fs-space-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	padding: 6px 10px 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	flex-shrink: 0;
+}
+
+.fs-space-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	overflow: hidden;
+}
+
+.fs-space-icon {
+	display: flex;
+	align-items: center;
+	color: var(--text-accent);
+}
+
+.fs-space-icon .svg-icon {
+	width: 16px;
+	height: 16px;
+}
+
+.fs-space-name {
+	font-weight: var(--font-semibold);
+	font-size: var(--font-ui-small);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fs-space-actions {
+	display: flex;
+	align-items: center;
+	gap: 0;
+	flex-shrink: 0;
+}
+
+.fs-space-actions .clickable-icon .svg-icon {
+	width: 16px;
+	height: 16px;
+}
+
+/* Section header for each additional root folder in a multi-folder space. */
+.fs-section-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	padding: 6px 10px 4px;
+	margin-top: 8px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.fs-section-header .fs-space-actions {
+	opacity: 0;
+	transition: opacity 100ms ease-in-out;
+}
+
+.fs-section-header:hover .fs-space-actions {
+	opacity: 1;
+}
+
+.fs-missing-root {
+	padding: 8px 12px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* Tree — uses the native file explorer's DOM structure and classes, so the
+   default Obsidian styles, themes and CSS snippets all apply. We only handle
+   layout inside the view and flatten the invisible mod-root level, exactly
+   like the core explorer does. */
+
+.folder-space-view .fs-tree {
+	flex: 1;
+	overflow-y: auto;
+}
+
+.folder-space-view .nav-folder.mod-root > .nav-folder-children {
+	padding-inline-start: 0;
+	margin-inline-start: 0;
+	border-inline-start: none;
+}
+
+.fs-empty-state {
+	padding: 24px 16px;
+	text-align: center;
+	color: var(--text-muted);
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	align-items: center;
+}
+
+/* ============================== Icon picker ============================= */
+
+.fs-icon-picker-modal {
+	width: 560px;
+	max-width: 90vw;
+}
+
+.fs-icon-search {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.fs-icon-search input {
+	flex: 1;
+}
+
+.fs-icon-status {
+	min-height: 20px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-bottom: 4px;
+}
+
+.fs-icon-grid {
+	max-height: 380px;
+	overflow-y: auto;
+}
+
+.fs-icon-section-title {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin: 8px 0 4px;
+}
+
+.fs-icon-section {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+	gap: 4px;
+}
+
+.fs-icon-cell {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 1;
+	border-radius: var(--radius-s);
+	cursor: var(--cursor);
+	color: var(--text-normal);
+}
+
+.fs-icon-cell:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-accent);
+}
+
+.fs-icon-cell .svg-icon,
+.fs-icon-cell svg {
+	width: 20px;
+	height: 20px;
+}
+
+/* ============================== Settings tab ============================ */
+
+.fs-settings-icon {
+	display: inline-flex;
+	align-items: center;
+	margin-right: 6px;
+	vertical-align: middle;
+	color: var(--text-accent);
+}
+
+.fs-settings-icon .svg-icon {
+	width: 16px;
+	height: 16px;
+}
+
+.fs-text-input {
+	width: 100%;
+}

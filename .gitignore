@@ -1,0 +1,14 @@
+# Obsidian local plugin data (per-user config — must never be committed)
+data.json
+
+# Dependencies
+node_modules/
+
+# Build artifacts kept for releases are committed manually; ignore maps
+*.map
+
+# Editor / OS cruft
+.DS_Store
+Thumbs.db
+*.log
+.claude/
