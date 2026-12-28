@@ -7,6 +7,33 @@ export interface SpaceIcon {
 	svg?: string;
 }
 
+/** Same ids and behavior as the core file explorer. */
+export type SortOrder =
+	| "alphabetical"
+	| "alphabeticalReverse"
+	| "byModifiedTime"
+	| "byModifiedTimeReverse"
+	| "byCreatedTime"
+	| "byCreatedTimeReverse";
+
+export const DEFAULT_SORT_ORDER: SortOrder = "alphabetical";
+
+/** Menu entries, grouped the way the core file explorer groups them. */
+export const SORT_GROUPS: [SortOrder, string][][] = [
+	[
+		["alphabetical", "File name (A to Z)"],
+		["alphabeticalReverse", "File name (Z to A)"],
+	],
+	[
+		["byModifiedTime", "Modified time (new to old)"],
+		["byModifiedTimeReverse", "Modified time (old to new)"],
+	],
+	[
+		["byCreatedTime", "Created time (new to old)"],
+		["byCreatedTimeReverse", "Created time (old to new)"],
+	],
+];
+
 /** An extra root folder added to a space beyond its primary folder. */
 export interface SpaceFolder {
 	path: string;
@@ -20,6 +47,8 @@ export interface Space {
 	icon: SpaceIcon | null;
 	/** Additional root folders shown as their own sections below the primary. */
 	extraFolders?: SpaceFolder[];
+	/** File order inside this space; missing = by name, A to Z. */
+	sortOrder?: SortOrder;
 	createdAt: number;
 }
 
@@ -46,12 +75,39 @@ export function spaceRoots(space: Space): SpaceRoot[] {
 export interface FolderSpaceSettings {
 	spaces: Space[];
 	focusedPath: string | null;
+	/** Expand and scroll to the open note inside spaces. */
+	autoReveal: boolean;
 }
 
 export const DEFAULT_SETTINGS: FolderSpaceSettings = {
 	spaces: [],
 	focusedPath: null,
+	autoReveal: false,
 };
+
+/** True when `path` is `folderPath` itself or anything below it. */
+export function isWithin(path: string, folderPath: string): boolean {
+	return (
+		folderPath === "/" ||
+		path === folderPath ||
+		path.startsWith(folderPath + "/")
+	);
+}
+
+/**
+ * Where `path` ends up after `oldPath` was renamed to `newPath`, or null when
+ * the rename does not touch it.
+ */
+export function remapPath(
+	path: string,
+	oldPath: string,
+	newPath: string
+): string | null {
+	if (path === oldPath) return newPath;
+	if (path.startsWith(oldPath + "/"))
+		return newPath + path.slice(oldPath.length);
+	return null;
+}
 
 export const VIEW_TYPE_FOLDER_SPACE = "folder-space-view";
 

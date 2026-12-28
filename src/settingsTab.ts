@@ -10,13 +10,29 @@ export class FolderSpaceSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	/** Redraw after a change made in a modal, if the tab is on screen. */
+	refresh(): void {
+		if (this.containerEl.isShown()) this.display();
+	}
+
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 
+		new Setting(containerEl)
+			.setName("Reveal the open note in spaces")
+			.setDesc(
+				"When you open a note, expand its folders in every open space that contains it and scroll to it."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.autoReveal)
+					.onChange((value) => void this.plugin.setAutoReveal(value))
+			);
+
 		// Focused folder
 		new Setting(containerEl).setName("Folder focus").setHeading();
-		const focused = this.plugin.settings.focusedPath;
+		const focused = this.plugin.focus.focusedPath;
 		const focusSetting = new Setting(containerEl)
 			.setName("Focused folder")
 			.setDesc(
@@ -66,16 +82,19 @@ export class FolderSpaceSettingTab extends PluginSettingTab {
 					btn
 						.setIcon("pencil")
 						.setTooltip("Rename space")
-						.onClick(() => {
-							this.plugin.promptRenameSpace(space);
-							// modal closes later; refresh on next open of tab
-						})
+						.onClick(() => this.plugin.promptRenameSpace(space))
 				)
 				.addExtraButton((btn) =>
 					btn
 						.setIcon("image")
 						.setTooltip("Change icon")
 						.onClick(() => this.plugin.promptSpaceIcon(space))
+				)
+				.addExtraButton((btn) =>
+					btn
+						.setIcon("keyboard")
+						.setTooltip("Set hotkey")
+						.onClick(() => this.plugin.openHotkeySettings(space))
 				)
 				.addExtraButton((btn) =>
 					btn

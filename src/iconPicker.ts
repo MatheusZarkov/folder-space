@@ -37,14 +37,30 @@ function buildSvg(data: IconifyIconData, defaults: IconifyPrefixResponse): strin
 }
 
 /**
+ * Parse SVG markup without running anything in it: the icons come from the
+ * internet, so scripts and event handlers are dropped.
+ */
+function parseSvg(svg: string): SVGElement | null {
+	const root = new DOMParser().parseFromString(svg, "image/svg+xml")
+		.documentElement as unknown as SVGElement;
+	if (root.nodeName !== "svg") return null;
+	root.querySelectorAll("script, foreignObject").forEach((el) => el.remove());
+	for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+		for (const { name } of Array.from(el.attributes)) {
+			if (/^on/i.test(name)) el.removeAttribute(name);
+		}
+	}
+	return root;
+}
+
+/**
  * Obsidian's addIcon() injects the registered string as innerHTML of an
  * `<svg viewBox="0 0 100 100">` wrapper, so a full nested <svg> renders at the
  * wrong scale. Convert a standalone SVG into a scale-corrected <g> instead.
  */
 export function svgToAddIconContent(svg: string): string {
-	const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-	const root = doc.documentElement;
-	if (root.nodeName !== "svg") return svg;
+	const root = parseSvg(svg);
+	if (!root) return "";
 	const parts = (root.getAttribute("viewBox") ?? "0 0 16 16")
 		.trim()
 		.split(/[\s,]+/)
@@ -57,9 +73,13 @@ export function svgToAddIconContent(svg: string): string {
 	const round = (n: number) => Math.round(n * 10000) / 10000;
 	const tx = (100 - (w || 1) * scale) / 2 - left * scale;
 	const ty = (100 - (h || 1) * scale) / 2 - top * scale;
+	const serializer = new XMLSerializer();
+	const body = Array.from(root.childNodes)
+		.map((node) => serializer.serializeToString(node))
+		.join("");
 	return (
 		`<g fill="currentColor" transform="translate(${round(tx)}, ${round(ty)}) scale(${round(scale)})">` +
-		`${root.innerHTML}</g>`
+		`${body}</g>`
 	);
 }
 
@@ -141,7 +161,7 @@ export class IconPickerModal extends Modal {
 				`https://api.iconify.design/search?query=${encodeURIComponent(q)}&limit=96`
 			);
 			if (seq !== this.searchSeq) return;
-			const ids: string[] = res.json?.icons ?? [];
+			const { icons: ids = [] } = res.json as { icons?: string[] };
 			if (!ids.length) {
 				this.statusEl.setText(
 					builtIn.length ? "" : "No icons found."
@@ -178,7 +198,10 @@ export class IconPickerModal extends Modal {
 							const svg = buildSvg(data, json);
 							entries.push({
 								label: `${prefix}:${name}`,
-								render: (el) => (el.innerHTML = svg),
+								render: (el) => {
+									const icon = parseSvg(svg);
+									if (icon) el.appendChild(el.doc.importNode(icon, true));
+								},
 								pick: () => ({
 									type: "iconify",
 									name: `${prefix}:${name}`,

@@ -1,13 +1,16 @@
 import {
 	App,
+	FuzzyMatch,
 	FuzzySuggestModal,
 	Modal,
+	Notice,
 	Setting,
 	TAbstractFile,
 	TFile,
 	TFolder,
+	renderMatches,
 } from "obsidian";
-import type { Space } from "./types";
+import { Space, spaceRoots } from "./types";
 import type FolderSpacePlugin from "./main";
 
 /** Simple one-line text input modal (rename space, rename file, new folder…). */
@@ -138,14 +141,20 @@ export class FolderSuggestModal extends FuzzySuggestModal<TFolder> {
 	}
 }
 
+/** Quick picker with every saved space: icon, name and folders. */
 export class SpaceSuggestModal extends FuzzySuggestModal<Space> {
 	private readonly plugin: FolderSpacePlugin;
 	private readonly onChoose: (space: Space) => void;
 
-	constructor(plugin: FolderSpacePlugin, onChoose: (space: Space) => void) {
+	constructor(
+		plugin: FolderSpacePlugin,
+		placeholder: string,
+		onChoose: (space: Space) => void
+	) {
 		super(plugin.app);
 		this.plugin = plugin;
-		this.setPlaceholder("Open space…");
+		this.setPlaceholder(placeholder);
+		this.emptyStateText = "No spaces found.";
 		this.onChoose = onChoose;
 	}
 
@@ -153,8 +162,36 @@ export class SpaceSuggestModal extends FuzzySuggestModal<Space> {
 		return this.plugin.settings.spaces;
 	}
 
+	private folderText(space: Space): string {
+		return spaceRoots(space)
+			.map((r) => r.path)
+			.join("  •  ");
+	}
+
 	getItemText(space: Space): string {
-		return `${space.name} (${space.path})`;
+		return `${space.name} ${this.folderText(space)}`;
+	}
+
+	renderSuggestion(match: FuzzyMatch<Space>, el: HTMLElement): void {
+		const space = match.item;
+		const { matches } = match.match;
+		el.addClass("mod-complex", "fs-space-suggestion");
+		const iconEl = el.createDiv({ cls: "fs-space-icon" });
+		this.plugin.renderSpaceIcon(iconEl, space);
+		const content = el.createDiv({ cls: "suggestion-content" });
+		renderMatches(
+			content.createDiv({ cls: "suggestion-title" }),
+			space.name,
+			matches
+		);
+		const folders = this.folderText(space);
+		if (folders === space.name) return; // nothing new to tell
+		renderMatches(
+			content.createDiv({ cls: "suggestion-note" }),
+			folders,
+			matches,
+			-(space.name.length + 1)
+		);
 	}
 
 	onChooseItem(space: Space): void {
@@ -162,20 +199,38 @@ export class SpaceSuggestModal extends FuzzySuggestModal<Space> {
 	}
 }
 
-/** Rename a file or folder in place, preserving links. */
+/**
+ * Rename a file or folder in place, preserving links. Like the core explorer,
+ * the extension of a file is kept out of the text box so it can't be lost.
+ */
 export function promptRename(app: App, file: TAbstractFile): void {
 	const isFile = file instanceof TFile;
+	const extension = isFile && file.extension ? `.${file.extension}` : "";
 	new TextInputModal(
 		app,
 		isFile ? "Rename file" : "Rename folder",
-		file.name,
+		isFile ? file.basename : file.name,
 		"Rename",
-		async (newName) => {
-			if (newName === file.name) return;
-			const parent = file.parent?.path;
-			const newPath =
-				parent && parent !== "/" ? `${parent}/${newName}` : newName;
-			await app.fileManager.renameFile(file, newPath);
-		}
+		(value) => void rename(app, file, value + extension)
 	).open();
+}
+
+async function rename(
+	app: App,
+	file: TAbstractFile,
+	newName: string
+): Promise<void> {
+	if (newName === file.name) return;
+	const parent = file.parent;
+	const newPath =
+		parent && !parent.isRoot() ? `${parent.path}/${newName}` : newName;
+	try {
+		await app.fileManager.renameFile(file, newPath);
+	} catch (err) {
+		new Notice(`Could not rename: ${errorText(err)}`);
+	}
+}
+
+export function errorText(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
 }

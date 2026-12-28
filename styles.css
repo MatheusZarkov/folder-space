@@ -137,6 +137,19 @@
 	opacity: 1;
 }
 
+/* Touch screens have no hover, so the button would never show up. */
+@media (hover: none) {
+	.fs-section-header .fs-space-actions {
+		opacity: 1;
+	}
+}
+
+.fs-space-header.is-being-dragged-over,
+.fs-section-header.is-being-dragged-over {
+	background-color: hsla(var(--interactive-accent-hsl), 0.1);
+	border-radius: var(--radius-s);
+}
+
 .fs-missing-root {
 	padding: 8px 12px;
 	color: var(--text-muted);
@@ -167,6 +180,20 @@
 	flex-direction: column;
 	gap: 12px;
 	align-items: center;
+}
+
+/* ============================= Space picker ============================= */
+
+.fs-space-suggestion {
+	gap: 10px;
+}
+
+.fs-space-suggestion .fs-space-icon {
+	flex-shrink: 0;
+}
+
+.fs-space-suggestion .suggestion-content {
+	min-width: 0;
 }
 
 /* ============================== Icon picker ============================= */

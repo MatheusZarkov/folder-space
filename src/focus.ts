@@ -1,4 +1,5 @@
 import { TFolder, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
+import { isWithin } from "./types";
 import type FolderSpacePlugin from "./main";
 
 const CLS_HIDDEN = "fs-focus-hidden";
@@ -27,10 +28,26 @@ export class FocusManager {
 		plugin.registerEvent(
 			plugin.app.vault.on("rename", () => this.scheduleApply())
 		);
+		plugin.registerEvent(
+			plugin.app.vault.on("delete", (file) => {
+				const saved = plugin.settings.focusedPath;
+				if (saved && isWithin(saved, file.path)) {
+					void this.setFocus(null);
+				}
+			})
+		);
 	}
 
+	/**
+	 * The focused folder, or null when nothing is focused. A saved folder that
+	 * is not in the vault (not synced yet, deleted while Obsidian was closed)
+	 * counts as no focus, because focusing it would hide every file.
+	 */
 	get focusedPath(): string | null {
-		return this.plugin.settings.focusedPath;
+		const saved = this.plugin.settings.focusedPath;
+		if (!saved) return null;
+		const folder = this.plugin.app.vault.getAbstractFileByPath(saved);
+		return folder instanceof TFolder && !folder.isRoot() ? saved : null;
 	}
 
 	async setFocus(path: string | null): Promise<void> {

@@ -6,17 +6,22 @@ import {
 	WorkspaceLeaf,
 	addIcon,
 	removeIcon,
+	requireApiVersion,
 	setIcon,
 } from "obsidian";
 import {
 	DEFAULT_SETTINGS,
+	DEFAULT_SORT_ORDER,
 	DEFAULT_SPACE_ICON,
 	FolderSpaceSettings,
 	Space,
+	SORT_GROUPS,
+	SortOrder,
 	SpaceIcon,
 	SpaceRoot,
 	VIEW_TYPE_FOLDER_SPACE,
 	extraIconId,
+	remapPath,
 	spaceIconId,
 	spaceRoots,
 } from "./types";
@@ -31,10 +36,16 @@ import {
 } from "./modals";
 import { FolderSpaceSettingTab } from "./settingsTab";
 
+const spaceCommandId = (space: Space) => `open-space-${space.id}`;
+const spaceCommandName = (space: Space) => `Open space: ${space.name}`;
+
 export default class FolderSpacePlugin extends Plugin {
 	settings: FolderSpaceSettings = DEFAULT_SETTINGS;
 	focus!: FocusManager;
+	private settingTab!: FolderSpaceSettingTab;
 	private registeredIconIds = new Set<string>();
+	/** The space seen last, so a shortcut can return to it from another tab. */
+	lastSpaceId: string | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -46,7 +57,12 @@ export default class FolderSpacePlugin extends Plugin {
 		);
 
 		this.focus = new FocusManager(this);
-		this.addSettingTab(new FolderSpaceSettingTab(this.app, this));
+		this.settingTab = new FolderSpaceSettingTab(this.app, this);
+		this.addSettingTab(this.settingTab);
+
+		this.addRibbonIcon("layout-grid", "Open space", () =>
+			this.openSpacePicker()
+		);
 
 		// Right-click menu on folders in the core file explorer (and anywhere
 		// else that fires file-menu).
@@ -80,33 +96,46 @@ export default class FolderSpacePlugin extends Plugin {
 	// ------------------------------------------------------------------ setup
 
 	async loadSettings(): Promise<void> {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			await this.loadData()
-		);
-		if (!Array.isArray(this.settings.spaces)) this.settings.spaces = [];
+		const data = (await this.loadData()) as Partial<FolderSpaceSettings> | null;
+		this.settings = {
+			...DEFAULT_SETTINGS,
+			...data,
+			spaces: Array.isArray(data?.spaces) ? data.spaces : [],
+		};
 	}
 
 	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
 	}
 
+	/** The quick picker behind the ribbon button and the "Open space" command. */
+	private openSpacePicker(): void {
+		if (!this.settings.spaces.length) {
+			new Notice(
+				"No spaces yet. Right-click a folder and choose “Create space from folder”."
+			);
+			return;
+		}
+		new SpaceSuggestModal(this, "Open space…", (space) =>
+			void this.openSpace(space)
+		).open();
+	}
+
 	private addCommands(): void {
 		this.addCommand({
 			id: "open-space",
 			name: "Open space",
-			callback: () => {
-				if (!this.settings.spaces.length) {
-					new Notice(
-						"No spaces yet. Right-click a folder → Create space."
-					);
-					return;
-				}
-				new SpaceSuggestModal(this, (space) =>
-					void this.openSpace(space)
-				).open();
-			},
+			callback: () => this.openSpacePicker(),
+		});
+		this.addCommand({
+			id: "next-space",
+			name: "Go to next space",
+			callback: () => void this.cycleSpace(1),
+		});
+		this.addCommand({
+			id: "previous-space",
+			name: "Go to previous space",
+			callback: () => void this.cycleSpace(-1),
 		});
 		this.addCommand({
 			id: "create-space",
@@ -132,11 +161,76 @@ export default class FolderSpacePlugin extends Plugin {
 			id: "unfocus",
 			name: "Exit folder focus",
 			checkCallback: (checking) => {
-				if (!this.settings.focusedPath) return false;
+				if (!this.focus.focusedPath) return false;
 				if (!checking) void this.focus.setFocus(null);
 				return true;
 			},
 		});
+		for (const space of this.settings.spaces) this.addSpaceCommand(space);
+	}
+
+	/**
+	 * One command per space, so each can have its own hotkey. The id never
+	 * changes, so the hotkey survives renames. Adding it again updates the name.
+	 */
+	private addSpaceCommand(space: Space): void {
+		this.addCommand({
+			id: spaceCommandId(space),
+			name: spaceCommandName(space),
+			checkCallback: (checking) => {
+				const current = this.getSpaceById(space.id);
+				if (!current) return false;
+				if (!checking) void this.openSpace(current);
+				return true;
+			},
+		});
+	}
+
+	/** Move through the spaces open as tabs, in the order of the tabs. */
+	private async cycleSpace(step: 1 | -1): Promise<void> {
+		const open = this.app.workspace
+			.getLeavesOfType(VIEW_TYPE_FOLDER_SPACE)
+			.map((leaf) => ({ leaf, space: this.spaceOfLeaf(leaf) }))
+			.filter(({ space }) => space !== null);
+		if (!open.length) {
+			this.openSpacePicker();
+			return;
+		}
+		const shown = open.findIndex(({ leaf }) =>
+			leaf.view.containerEl.isShown()
+		);
+		// coming from Files, Search or a closed sidebar: back to the last space
+		const next =
+			shown >= 0
+				? (shown + step + open.length) % open.length
+				: Math.max(
+						0,
+						open.findIndex(({ space }) => space?.id === this.lastSpaceId)
+					);
+		await this.app.workspace.revealLeaf(open[next].leaf);
+	}
+
+	/** Open Obsidian's hotkey settings on the command of this space. */
+	openHotkeySettings(space: Space): void {
+		// internal API: without it, say where to go instead
+		const { setting } = this.app as unknown as {
+			setting?: {
+				open?: () => void;
+				openTabById?: (id: string) => { setQuery?: (q: string) => void };
+			};
+		};
+		const name = spaceCommandName(space);
+		try {
+			setting?.open?.();
+			const tab = setting?.openTabById?.("hotkeys");
+			if (tab?.setQuery) {
+				tab.setQuery(`${this.manifest.name}: ${name}`);
+				return;
+			}
+		} catch {
+			// fall through to the notice
+		}
+		new Notice(`Go to Settings → Hotkeys and search for “${name}”.`);
 	}
 
 	// ------------------------------------------------------------------ icons
@@ -207,24 +301,14 @@ export default class FolderSpacePlugin extends Plugin {
 			createdAt: Date.now(),
 		};
 		this.settings.spaces.push(space);
+		this.addSpaceCommand(space);
 		await this.saveSettings();
 		new Notice(`Space "${space.name}" created.`);
 		await this.openSpace(space);
 	}
 
 	async openSpace(space: Space): Promise<void> {
-		let target: WorkspaceLeaf | null = null;
-		for (const leaf of this.app.workspace.getLeavesOfType(
-			VIEW_TYPE_FOLDER_SPACE
-		)) {
-			const state = leaf.getViewState().state as
-				| { spaceId?: string }
-				| undefined;
-			if (state?.spaceId === space.id) {
-				target = leaf;
-				break;
-			}
-		}
+		let target: WorkspaceLeaf | null = this.spaceLeaves(space)[0] ?? null;
 		if (!target) {
 			target = this.app.workspace.getLeftLeaf(false);
 			if (!target) {
@@ -240,15 +324,18 @@ export default class FolderSpacePlugin extends Plugin {
 		await this.app.workspace.revealLeaf(target);
 	}
 
+	/** Reads the saved state, so it also works on tabs not loaded yet. */
+	private spaceOfLeaf(leaf: WorkspaceLeaf): Space | null {
+		const state = leaf.getViewState().state as
+			| { spaceId?: string }
+			| undefined;
+		return this.getSpaceById(state?.spaceId);
+	}
+
 	spaceLeaves(space: Space): WorkspaceLeaf[] {
 		return this.app.workspace
 			.getLeavesOfType(VIEW_TYPE_FOLDER_SPACE)
-			.filter((leaf) => {
-				const state = leaf.getViewState().state as
-					| { spaceId?: string }
-					| undefined;
-				return state?.spaceId === space.id;
-			});
+			.filter((leaf) => this.spaceOfLeaf(leaf)?.id === space.id);
 	}
 
 	refreshSpaceLeaves(space: Space): void {
@@ -261,8 +348,10 @@ export default class FolderSpacePlugin extends Plugin {
 
 	async renameSpace(space: Space, name: string): Promise<void> {
 		space.name = name;
+		this.addSpaceCommand(space);
 		await this.saveSettings();
 		this.refreshSpaceLeaves(space);
+		this.settingTab.refresh();
 	}
 
 	async setSpaceIcon(space: Space, icon: SpaceIcon | null): Promise<void> {
@@ -270,6 +359,7 @@ export default class FolderSpacePlugin extends Plugin {
 		this.registerSpaceIcons(space);
 		await this.saveSettings();
 		this.refreshSpaceLeaves(space);
+		this.settingTab.refresh();
 	}
 
 	async addFolderToSpace(space: Space, folder: TFolder): Promise<void> {
@@ -333,8 +423,31 @@ export default class FolderSpacePlugin extends Plugin {
 		this.settings.spaces = this.settings.spaces.filter(
 			(s) => s.id !== space.id
 		);
+		// Obsidian 1.7.2+. Before that the command just stops being offered.
+		if (requireApiVersion("1.7.2")) this.removeCommand(spaceCommandId(space));
 		await this.saveSettings();
+		this.settingTab.refresh();
 		new Notice(`Space "${space.name}" removed.`);
+	}
+
+	async setSortOrder(space: Space, order: SortOrder): Promise<void> {
+		space.sortOrder = order;
+		await this.saveSettings();
+		this.refreshSpaceLeaves(space);
+	}
+
+	async setAutoReveal(value: boolean): Promise<void> {
+		this.settings.autoReveal = value;
+		await this.saveSettings();
+		if (value) for (const view of this.spaceViews()) view.revealActiveFile();
+	}
+
+	/** Every loaded space view, whatever its space. */
+	private spaceViews(): FolderSpaceView[] {
+		return this.app.workspace
+			.getLeavesOfType(VIEW_TYPE_FOLDER_SPACE)
+			.map((leaf) => leaf.view)
+			.filter((view) => view instanceof FolderSpaceView);
 	}
 
 	promptRenameSpace(space: Space): void {
@@ -396,14 +509,17 @@ export default class FolderSpacePlugin extends Plugin {
 					.setTitle("Add folder to a space…")
 					.setIcon("copy-plus")
 					.onClick(() =>
-						new SpaceSuggestModal(this, (sp) =>
+						new SpaceSuggestModal(this, "Add to space…", (sp) =>
 							void this.addFolderToSpace(sp, folder)
 						).open()
 					)
 			);
 		}
 
-		if (this.settings.focusedPath === folder.path) {
+		// Focusing the whole vault would mean no focus at all.
+		if (folder.isRoot()) return;
+
+		if (this.focus.focusedPath === folder.path) {
 			menu.addItem((i) =>
 				i
 					.setTitle("Exit folder focus")
@@ -417,6 +533,21 @@ export default class FolderSpacePlugin extends Plugin {
 					.setIcon("focus")
 					.onClick(() => void this.focus.setFocus(folder.path))
 			);
+		}
+	}
+
+	addSortItems(menu: Menu, space: Space): void {
+		const current = space.sortOrder ?? DEFAULT_SORT_ORDER;
+		for (const group of SORT_GROUPS) {
+			for (const [order, title] of group) {
+				menu.addItem((i) =>
+					i
+						.setTitle(title)
+						.setChecked(order === current)
+						.onClick(() => void this.setSortOrder(space, order))
+				);
+			}
+			menu.addSeparator();
 		}
 	}
 
@@ -436,17 +567,32 @@ export default class FolderSpacePlugin extends Plugin {
 		);
 		menu.addItem((i) =>
 			i
+				.setTitle("Set hotkey…")
+				.setIcon("keyboard")
+				.onClick(() => this.openHotkeySettings(space))
+		);
+		menu.addItem((i) =>
+			i
 				.setTitle("Add folder to this space…")
 				.setIcon("copy-plus")
 				.onClick(() => this.promptAddFolder(space))
 		);
-		menu.addSeparator();
 		menu.addItem((i) =>
 			i
-				.setTitle("Focus folder in file explorer")
-				.setIcon("focus")
-				.onClick(() => void this.focus.setFocus(space.path))
+				.setTitle("Reveal the open note")
+				.setIcon("gallery-vertical")
+				.setChecked(this.settings.autoReveal)
+				.onClick(() => void this.setAutoReveal(!this.settings.autoReveal))
 		);
+		menu.addSeparator();
+		if (space.path !== "/") {
+			menu.addItem((i) =>
+				i
+					.setTitle("Focus folder in file explorer")
+					.setIcon("focus")
+					.onClick(() => void this.focus.setFocus(space.path))
+			);
+		}
 		menu.addItem((i) =>
 			i
 				.setTitle("Reveal in file explorer")
@@ -485,12 +631,9 @@ export default class FolderSpacePlugin extends Plugin {
 		oldPath: string
 	): Promise<void> {
 		let changed = false;
-		const remap = (p: string): string | null => {
-			if (p === oldPath) return newPath;
-			if (p.startsWith(oldPath + "/"))
-				return newPath + p.slice(oldPath.length);
-			return null;
-		};
+		const remap = (p: string) => remapPath(p, oldPath, newPath);
+
+		for (const view of this.spaceViews()) view.remapExpanded(oldPath, newPath);
 
 		for (const space of this.settings.spaces) {
 			let spaceChanged = false;
@@ -501,6 +644,7 @@ export default class FolderSpacePlugin extends Plugin {
 				// follow the folder's name unless the user renamed the space
 				if (space.name === oldName && space.path === newPath) {
 					space.name = newPath.split("/").pop() ?? space.name;
+					this.addSpaceCommand(space);
 				}
 				spaceChanged = true;
 			}

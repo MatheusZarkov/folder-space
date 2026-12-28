@@ -1,10 +1,19 @@
 # Obsidian local plugin data (per-user config — must never be committed)
 data.json
 
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
+
 # Dependencies
 node_modules/
 
-# Build artifacts kept for releases are committed manually; ignore maps
+# Build output: GitHub Actions builds it for each release
+main.js
 *.map
 
 # Editor / OS cruft
