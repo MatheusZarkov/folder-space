@@ -1,8 +1,8 @@
 {
 	"id": "folder-space",
 	"name": "Folder Space",
-	"version": "1.1.0",
-	"minAppVersion": "1.5.0",
+	"version": "1.1.1",
+	"minAppVersion": "1.13.0",
 	"description": "Focus on a folder in the file explorer, or turn any folder into a saved Space that opens as its own tab in the left sidebar.",
 	"author": "Matheus",
 	"authorUrl": "https://github.com/MatheusZarkov",
