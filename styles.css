@@ -1,17 +1,18 @@
 /* ============================= Folder focus ============================= */
 
-.fs-focus-hidden {
-	display: none !important;
+/* The long selectors win over the core explorer and themes on specificity. */
+.workspace-leaf-content.fs-focus-active .nav-files-container .tree-item.fs-focus-hidden {
+	display: none;
 }
 
-.fs-focus-ancestor > .nav-folder-title {
-	display: none !important;
+.workspace-leaf-content.fs-focus-active .nav-files-container .fs-focus-ancestor > .nav-folder-title {
+	display: none;
 }
 
-.fs-focus-ancestor > .nav-folder-children {
-	margin-left: 0 !important;
-	padding-left: 0 !important;
-	border-left: none !important;
+.workspace-leaf-content.fs-focus-active .nav-files-container .fs-focus-ancestor > .nav-folder-children {
+	margin-left: 0;
+	padding-left: 0;
+	border-left: none;
 }
 
 .fs-focus-root > .nav-folder-title {

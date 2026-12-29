@@ -6,7 +6,7 @@
 
 An [Obsidian](https://obsidian.md) plugin that turns any folder into a saved Space with its own file tree, or hides everything else in the file explorer while you work on one folder.
 
-![Obsidian 1.5.0+](https://img.shields.io/badge/Obsidian-1.5.0%2B-7c3aed) ![License: MIT](https://img.shields.io/badge/license-MIT-4a9fe8)
+![Obsidian 1.13.0+](https://img.shields.io/badge/Obsidian-1.13.0%2B-7c3aed) ![License: MIT](https://img.shields.io/badge/license-MIT-4a9fe8)
 
 <img src="docs/images/demo.webp" alt="A folder becomes a Space from the right-click menu, a note is dragged into a subfolder, and the picker jumps to another Space" width="100%">
 
@@ -61,7 +61,7 @@ Search Obsidian's built-in icons and the [Iconify](https://icon-sets.iconify.des
 
 ## Get started
 
-You need Obsidian 1.5.0 or newer.
+You need Obsidian 1.13.0 or newer.
 
 1. In Obsidian, go to **Settings → Community plugins → Browse** and search for **Folder Space**.
 2. Click **Install**, then **Enable**.

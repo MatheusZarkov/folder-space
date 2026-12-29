@@ -1,6 +1,6 @@
 {
 	"name": "folder-space",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"description": "Folder focus + saved folder Spaces for Obsidian",
 	"main": "main.js",
 	"scripts": {
@@ -9,7 +9,6 @@
 	},
 	"devDependencies": {
 		"@types/node": "^20.11.0",
-		"builtin-modules": "^3.3.0",
 		"esbuild": "^0.24.0",
 		"obsidian": "latest",
 		"tslib": "^2.6.2",
